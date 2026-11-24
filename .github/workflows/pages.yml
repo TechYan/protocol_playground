@@ -27,6 +27,8 @@ jobs:
           node-version: '24'
       - name: Check PCIe teaching model
         run: node tests/pcie-ltssm.mjs
+      - name: Check UCIe teaching model
+        run: node tests/ucie-link.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
