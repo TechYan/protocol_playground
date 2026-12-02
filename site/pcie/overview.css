@@ -1,0 +1,54 @@
+.pcie-guide { max-width: 1112px; }
+.guide-intro { display: grid; grid-template-columns: 1.2fr .92fr; align-items: center; gap: clamp(32px,6vw,82px); margin: 58px 0 42px; }
+.guide-intro h1 { font-size: clamp(36px,5vw,60px); letter-spacing: -.055em; margin-bottom: 16px; }
+.pcie-guide .eyebrow { font-size: 12px; }
+.lede { font-size: 16px; max-width: 32em; line-height: 1.9; color: #b3c2d3; margin: 0 0 17px; }
+.text-link, .topic-list a { color: var(--accent); font-size: 14px; }
+.text-link:hover, .topic-list a:hover, .guide-sources a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.text-link span { display: inline-block; margin-left: 5px; }
+.example { margin: 0; padding: 18px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.example figcaption { font-size: 14px; font-weight: 650; }
+.ends, .transfer span { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; }
+.ends { display: flex; justify-content: space-between; margin: 12px 0 6px; color: #bdccd9; font-size: 12px; }
+.transfer { position: relative; height: 28px; color: var(--accent); text-align: center; margin: 0 10px; }
+.transfer i { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid currentColor; }
+.transfer i::after { content: ''; position: absolute; right: 0; top: -4px; width: 6px; height: 6px; border-right: 1px solid; border-top: 1px solid; transform: rotate(45deg); }
+.transfer span { position: relative; padding: 0 8px; font-size: 12px; line-height: 28px; z-index: 1; background: var(--panel); }
+.reverse { color: #b8a8f8; }
+.reverse i::after { left: 0; right: auto; transform: rotate(225deg); }
+.example p { color: #acbdce; font-size: 13px; margin: 13px 0 0; line-height: 1.65; }
+.section-heading { font-size: 21px; line-height: 1.4; margin: 0 0 16px; font-weight: 600; }
+.lessons { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.lesson { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 22px 24px; transition: border-color .18s ease; --lesson-color: var(--accent); }
+.link-lesson { --lesson-color: #b9aafa; }
+.lesson:hover { border-color: var(--lesson-color); }
+.lesson-art { position: absolute; right: 24px; top: 25px; width: 66px; height: 36px; color: var(--lesson-color); }
+.lesson-art .marked { fill: currentColor; }
+.lesson-category { color: var(--lesson-color); font-size: 12px; }
+.lesson h3 { font-size: 23px; font-weight: 600; line-height: 1.4; margin: 7px 66px 8px 0; }
+.lesson p { font-size: 14px; color: #b2c1d3; margin: 0 0 18px; max-width: 32em; line-height: 1.75; }
+.lesson-link { color: var(--lesson-color); font-size: 13px; margin-top: auto; }
+#topics { margin-top: 42px; scroll-margin-top: 20px; }
+.topic-list { border-top: 1px solid var(--line); }
+.topic-list details { border-bottom: 1px solid var(--line); scroll-margin-top: 16px; }
+.topic-list summary { display: flex; gap: 16px; align-items: center; padding: 16px 4px; list-style: none; font-weight: 600; font-size: 16px; cursor: pointer; }
+.topic-list summary::-webkit-details-marker { display: none; }
+.topic-list summary::after { content: '+'; font: normal 20px/1 monospace; color: var(--muted); }
+.topic-list details[open] summary::after { content: '−'; color: var(--accent); }
+.topic-list summary:hover, .topic-list details[open] summary span { color: var(--accent); }
+.topic-list summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.topic-list small { margin-left: auto; color: var(--muted); font: 12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; }
+.topic-list details div { max-width: 79ch; padding: 0 4px 20px; }
+.topic-list p { color: #b3c2d3; font-size: 15px; margin: 0 0 8px; line-height: 1.85; }
+.topic-list b { color: var(--ink); font-weight: 550; }
+.guide-sources { padding-top: 36px; font-size: 12px; }
+.guide-sources a { margin-right: 12px; }
+@media (max-width: 690px) {
+  .guide-intro { grid-template-columns: 1fr; gap: 22px; margin: 38px 0 30px; }
+  .lessons { grid-template-columns: 1fr; gap: 12px; }
+  .lesson { padding: 19px 20px; }
+  .topic-list summary { gap: 10px; flex-wrap: wrap; padding: 14px 3px; position: relative; }
+  .topic-list summary span { width: calc(100% - 28px); }
+  .topic-list small { width: 100%; margin: -5px 0 0; }
+  .topic-list summary::after { position: absolute; right: 2px; top: 18px; }
+}

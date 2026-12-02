@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="在同一 PCIe 拓扑中回放 Cold、Warm、Hot Reset、PF/VF FLR、PM 与链路事件，逐步观察状态变化与影响范围。">
+  <title>PCIe 复位与影响范围 · Protocol Playground</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b111a'/%3E%3Cpath d='M5 9h8v14h6V9h8' fill='none' stroke='%2358d6bd' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./reset.css">
+  <link rel="stylesheet" href="./outstanding.css">
+  <script defer src="./outstanding.js"></script>
+  <script defer src="./reset-scenarios.js"></script>
+  <script defer src="./reset-ui.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="wave" viewBox="0 0 24 24"><path d="M2 8h6v10h7V7h7"/></symbol>
+    <symbol id="ic-host" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4m-5 0h10"/></symbol>
+    <symbol id="ic-switch" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h10m-2-2 2 2-2 2m2 2H7m2-2-2 2 2 2"/></symbol>
+    <symbol id="ic-nic" viewBox="0 0 24 24"><path d="M5 4h14v11h-4v4H9v-4H5zM9 7v3m3-3v3m3-3v3"/></symbol>
+    <symbol id="ic-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+    <symbol id="ic-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+    <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="ic-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="ic-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="ic-repeat" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 8m-1-7V5m0 6h6"/></symbol>
+    <symbol id="ic-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></symbol>
+  </svg>
+  <header class="mast">
+    <nav class="wrap mast-inner" aria-label="面包屑">
+      <a class="brand" href="../../"><svg aria-hidden="true"><use href="#wave"/></svg><span>Protocol Playground</span></a>
+      <a class="crumb" href="../">PCIe</a><span class="crumb here" aria-current="page">复位与恢复</span>
+      <button class="tool theme" id="theme" type="button" title="切换外观" aria-label="切换外观"><svg aria-hidden="true"><use href="#ic-theme"/></svg></button>
+    </nav>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">PCIe 复位与影响范围</h1>
+      <p>沿同一棵 PCIe 拓扑，观察一次操作如何改变链路、PF、VF 和设备上下文。</p>
+    </section>
+    <noscript><p>请启用 JavaScript 以播放交互动画。</p></noscript>
+    <section class="lab" aria-labelledby="page-title">
+      <aside class="sidebar" aria-labelledby="scenes-title">
+        <h2 id="scenes-title">选择场景</h2>
+        <div id="scenarios"></div>
+      </aside>
+      <div class="workbench">
+        <div class="scene-heading">
+          <div><p id="scene-family" class="family"></p><h2 id="scene-title" tabindex="-1"></h2></div>
+          <div id="scope-options" class="scope-box" hidden>
+            <span id="scope-label">SBR 发起端</span>
+            <div class="segments" role="group" aria-labelledby="scope-label">
+              <button type="button" data-scope="downstream">Switch 下行端口</button>
+              <button type="button" data-scope="root">Root Port</button>
+            </div>
+          </div>
+        </div>
+        <section class="player panel" aria-label="拓扑和回放">
+          <div class="transport">
+            <div class="buttons" role="group" aria-label="播放控制">
+              <button type="button" id="play" class="play"><svg aria-hidden="true"><use id="play-icon" href="#ic-play"/></svg><span id="play-label">播放</span></button>
+              <button type="button" id="previous" class="tool" aria-label="上一步" title="上一步"><svg aria-hidden="true"><use href="#ic-prev"/></svg></button>
+              <button type="button" id="next" class="tool" aria-label="下一步" title="下一步"><svg aria-hidden="true"><use href="#ic-next"/></svg></button>
+              <button type="button" id="restart" class="tool" aria-label="回到开头" title="回到开头"><svg aria-hidden="true"><use href="#ic-repeat"/></svg></button>
+            </div>
+            <div class="play-meta"><label for="speed">速度</label><select id="speed" aria-label="播放速度"><option value="2">0.5×</option><option value="1" selected>1×</option><option value="0.5">2×</option></select><output id="counter" aria-label="当前步骤"></output></div>
+          </div>
+          <div id="stages" class="stages" role="group" aria-label="跳转到步骤"></div>
+          <div class="stage-note" aria-live="polite" aria-atomic="true">
+            <span class="stage-indicator" aria-hidden="true"></span>
+            <div><h3 id="current-title"></h3><p id="current-detail"></p></div>
+          </div>
+          <div class="diagram" id="fabric" role="group" aria-label="Root Port、Switch、GPU 与 NIC 的复位拓扑">
+            <div class="fabric-row">
+              <div class="node port" data-node="host"><svg aria-hidden="true"><use href="#ic-host"/></svg><div><strong>Root Port</strong><span class="node-state"></span></div></div>
+              <div class="wire horizontal" data-wire="uplink" role="img" aria-label="Root Port 到 Switch 的链路"><i></i></div>
+              <div class="node port" data-node="sw"><svg aria-hidden="true"><use href="#ic-switch"/></svg><div><strong>Switch</strong><span class="node-state"></span></div></div>
+              <div class="wire horizontal" data-wire="nic" role="img" aria-label="Switch 到 NIC 的链路"><i></i></div>
+              <div class="node port" data-node="nic"><svg aria-hidden="true"><use href="#ic-nic"/></svg><div><strong>NIC EP</strong><span class="node-state"></span></div></div>
+            </div>
+            <div class="trunk">
+              <div class="wire vertical" data-wire="link" aria-hidden="true"><i></i></div>
+              <div class="trunk-label"><span>GPU 链路</span><b id="trunk-state"></b></div>
+            </div>
+            <div class="endpoint">
+              <div class="endpoint-heading"><svg aria-hidden="true"><use href="#ic-chip"/></svg><strong>GPU Endpoint</strong></div>
+              <div class="ep-shared node" data-node="dll"><strong>Data Link Layer</strong><span class="node-state"></span></div>
+              <div class="fn-grid">
+                <div class="fn-column">
+                  <div class="node fn" data-node="pf0"><strong>PF0</strong><span class="node-state"></span></div>
+                  <div class="vf-grid">
+                    <div class="node vf" data-node="vf0"><strong>VF0</strong><span class="node-state"></span></div>
+                    <div class="node vf" data-node="vf1"><strong>VF1</strong><span class="node-state"></span></div>
+                  </div>
+                </div>
+                <div class="fn-column"><div class="node fn" data-node="pf1"><strong>PF1</strong><span class="node-state"></span></div></div>
+              </div>
+              <div class="ep-shared node" data-node="app"><strong>DMA / Ring / IRQ</strong><span class="node-state"></span></div>
+            </div>
+          </div>
+          <div class="diagram-key" aria-label="颜色图例"><span data-tone="run">运行 / 保留</span><span data-tone="reset">复位</span><span data-tone="train">过渡 / 配置</span><span data-tone="off">不可用</span></div>
+        </section>
+        <section class="observations panel" aria-labelledby="signals-title">
+          <h3 id="signals-title">GPU 侧协议观测</h3>
+          <dl id="signals" class="signals"></dl>
+        </section>
+        <div class="guidance">
+          <section class="panel guide"><h3>触发与影响范围</h3><dl><dt>触发条件</dt><dd id="trigger"></dd><dt>影响范围</dt><dd id="scope-note"></dd></dl></section>
+          <section class="panel guide"><h3>验证观察点</h3><p id="watch"></p><p id="notes" class="muted"></p></section>
+        </div>
+        <details class="matrix panel">
+          <summary>复位影响范围对照</summary>
+          <p>每行取一个观察时刻。点选场景名可直接查看对应的拓扑、信号与步骤。</p>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="复位范围对照表，可横向滚动">
+            <table>
+              <caption class="visually-hidden">GPU 分支各场景的影响范围与网卡状态</caption>
+              <thead><tr><th scope="col">场景与观察时刻</th><th scope="col">主电源</th><th scope="col">LTSSM</th><th scope="col">数据链路</th><th scope="col">PF0</th><th scope="col">VF0</th><th scope="col">VF1</th><th scope="col">PF1</th><th scope="col">NIC</th></tr></thead>
+              <tbody id="matrix-rows"></tbody>
+            </table>
+          </div>
+        </details>
+        <details class="sources panel tag-lab" id="outstanding">
+          <summary>事务实验 · FLR 后迟到的 Completion 会匹配谁？</summary>
+          <p>GPU 的 PF0 发出两个 4 B 读请求，前后都使用 Tag 0x12。A、B 的地址低 7 位相同，正确数据分别为 0xAAAA 和 0xBBBB。尝试改变重新使能 PF0 的时机，观察一笔迟到的 CplD 会交给谁。</p>
+          <fieldset class="tag-policy"><legend>FLR 后的请求策略</legend>
+            <label><input type="radio" name="tag-policy" value="hold" checked>暂缓重新使能</label>
+            <label><input type="radio" name="tag-policy" value="reuse">立即重用 Tag</label>
+          </fieldset>
+          <div class="tag-controls">
+            <label for="tag-step">事件</label><input id="tag-step" type="range" min="1" max="4" value="1" step="1"><output id="tag-counter" for="tag-step">1 / 4</output>
+          </div>
+          <div class="tag-result" aria-live="polite" aria-atomic="true">
+            <h3 id="tag-title"></h3>
+            <dl><div><dt>链路事件</dt><dd id="tag-packet"></dd></div><div><dt>PF0 · Tag 0x12</dt><dd id="tag-entry"></dd></div></dl>
+            <p id="tag-detail"></p>
+          </div>
+          <p>本例假设 A 只会返回一个 CplD，且恢复路径在 A 仍未完成时触发 FLR。实际设计还需覆盖拆分 Completion、超时及设备规定的重新使能条件。</p>
+        </details>
+        <details class="sources panel"><summary>模型假设与参考资料</summary>
+          <p>拓扑中 VF0、VF1 均属于 PF0。各阶段按事件顺序回放，停留时间仅用于阅读。内部 DMA、Ring 和中断清理取决于具体 IP 的复位域及集成约定。</p>
+          <ul id="sources"></ul>
+        </details>
+        <footer><a href="../">返回 PCIe 功能目录</a><a href="../ltssm/">打开 PCIe 链路分析仪</a></footer>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,13 @@
+.tag-policy { border: 0; padding: 0; margin: 18px 0; display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.tag-policy legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.tag-policy label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.tag-lab input { accent-color: var(--mint); }
+.tag-controls { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.tag-controls input { width: min(55%, 280px); cursor: pointer; }
+.tag-controls output { font-variant-numeric: tabular-nums; }
+.tag-result { border-left: 3px solid var(--mint); padding-left: 14px; margin-top: 18px; }
+.tag-result h3 { margin: 0 0 12px; }
+.tag-result dl { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; }
+.tag-result dt { color: var(--muted); font-size: 12px; }
+.tag-result dd { font-size: 14px; margin: 3px 0 0; }
+.tag-collision .tag-result { border-color: var(--red); }

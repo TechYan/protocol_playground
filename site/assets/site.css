@@ -46,3 +46,5 @@ footer { padding-top: 80px; margin-top: auto; color: var(--muted); font-size: 10
   .open { margin-left: 58px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.demo + .demo { margin-top: 12px; }
