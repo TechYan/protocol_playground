@@ -30,6 +30,12 @@
     <section aria-labelledby="demos">
       <h2 class="section-heading" id="demos">交互演示</h2>
       <div class="lessons">
+        <a class="lesson" href="./sdp-tlp/">
+          <div class="lesson-category">事务与路由</div>
+          <h3>TLP 封包与解包</h3>
+          <p>对照并行片内通道与标准 TLP 位图，追踪请求、数据和完成包的身份与长度。</p>
+          <span class="lesson-link">打开字段映射演示 <span aria-hidden="true">↗</span></span>
+        </a>
         <a class="lesson reset-lesson" href="./reset/">
           <svg class="lesson-art" viewBox="0 0 140 70" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M14 35h35m16 0h12V12h36m-36 23v23h36"/><rect x="3" y="29" width="12" height="12" rx="2"/><rect x="49" y="27" width="16" height="16" rx="3"/><rect class="marked" x="113" y="5" width="19" height="14" rx="3"/><rect x="113" y="51" width="19" height="14" rx="3"/>
@@ -60,7 +66,7 @@
           <div><p>Root Complex 通过桥发现下游 Function。软件用 Bus / Device / Function 定位配置空间，分配 BAR 地址，并从 Capability 链表读出 MSI-X、PCIe、SR-IOV 等能力。</p><p><b>GPU 示例</b>　假设某个 Memory BAR 的基址为 0x8000_0000，队列 Doorbell 位于偏移 0x1000。开启 Memory Space Enable 后，Host 对 0x8000_1000 的写请求可命中该 BAR。</p></div>
         </details>
         <details id="transactions"><summary><span>事务与路由</span><small>MRd · MWr · CplD</small></summary>
-          <div><p>Memory Write 是 Posted Request。Memory Read 是 Non-Posted Request，成功读取的数据由一个或多个 CplD 返回。Requester 使用 Requester ID 和 Tag 把 Completion 归到对应的未完成请求。</p><p><b>观察点</b>　GPU 读取 Host 内存时由 GPU 分配 Tag。Host 读取 GPU 的 BAR 时角色对调，GPU 回送包含原请求标识的 CplD。</p></div>
+          <div><p>Memory Write 是 Posted Request。Memory Read 是 Non-Posted Request，成功读取的数据由一个或多个 CplD 返回。Requester 使用 Requester ID 和 Tag 把 Completion 归到对应的未完成请求。</p><p><b>观察点</b>　GPU 读取 Host 内存时由 GPU 分配 Tag。Host 读取 GPU 的 BAR 时角色对调，GPU 回送包含原请求标识的 CplD。</p><a href="./sdp-tlp/">逐字段查看封包与解包 ↗</a></div>
         </details>
         <details id="flow"><summary><span>流控与链路可靠性</span><small>Credit · ACK/NAK · Replay</small></summary>
           <div><p>接收端通告可用的缓冲资源，发送端据此决定哪些 TLP 可以发送。以传统 Non-Flit 链路为例，链路层使用序号、LCRC、ACK/NAK 和 Replay 来处理一跳内的传输差错。</p><p><b>观察点</b>　交换机接收一个 MRd 并返回链路层 ACK，仅表明这一跳已收到包。请求仍需等目标 Completer 返回读结果。</p></div>

@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SDP ⇄ PCIe TLP · 封包与解包</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#162d33;font:16px/1.6 "Inter","PingFang SC",sans-serif}main{max-width:1080px;margin:auto;padding:36px 24px}h1{font-size:clamp(28px,5vw,50px);letter-spacing:-.045em;margin:0}p{margin:.45em 0 1em}header p,footer{color:#476269}button{font:inherit;cursor:pointer;color:inherit;background:#fff;border:1px solid #bdcbc8;border-radius:7px;padding:7px 13px}button:disabled{opacity:.42;cursor:default}button[aria-pressed=true],#play{background:#173f44;color:white;border-color:#173f44}button:focus-visible,a:focus-visible{outline:3px solid #ef9753;outline-offset:2px}.tabs,nav,.steps{display:flex;flex-wrap:wrap;gap:6px}.tabs{margin:22px 0 16px}.board{background:#fff;border:1px solid #c5cfca;border-radius:14px;overflow:hidden}.top,article,nav{padding:16px 22px}.top{background:#13383e;color:white;display:flex;justify-content:space-between;gap:8px;align-items:center}.top small{color:#bbd7d1}.stage{padding:18px 22px;background:#e5eeea}.stations{display:flex;justify-content:space-between;font-weight:700}.track{position:relative;height:30px;margin:8px 4px;background:linear-gradient(#94b1a9,#94b1a9) center/100% 2px no-repeat}.token{position:absolute;top:0;background:#a54217;color:white;border-radius:6px;padding:2px 9px;font:600 14px/24px monospace;left:var(--to);transform:translateX(-50%);animation:travel .9s ease-out both}@keyframes travel{from{left:var(--from)}to{left:var(--to)}}.steps button{font-size:14px;padding:4px 10px}.panel{background:#f8faf8;border:1px solid #d7e1db;padding:14px;border-radius:9px;margin:12px 0}.label{font-weight:bold;margin-bottom:8px}.words{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.word,.lane{background:#d7e9e6;border:1px solid #aecdc7;border-radius:5px;padding:6px;text-align:center;overflow-wrap:anywhere}.word b,.word small{display:block}.payload{background:#fae6d7;border-color:#e7b48e}.lanes{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin:3px 0}.lane{padding:3px;font:13px/1.6 monospace}.empty{background:#ecefea;color:#68766e;border-color:#ddd}.lit{box-shadow:inset 0 0 0 2px #b25527}.mapping{font:15px/1.65 "IBM Plex Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#144f52}.note{margin-bottom:0}.ref{color:#4e6968;font-size:14px}h2{margin:0;font-size:24px}.sub{font-size:14px;color:#566f6c}nav{align-items:center;border-top:1px solid #dde4df}footer{margin-top:16px;font-size:14px}a{color:#125c61}@media(max-width:600px){main{padding:16px 10px}.stage,article,nav,.top{padding:12px}.words{grid-template-columns:1fr 1fr}.stations{font-size:13px}.top{align-items:start;flex-direction:column}}@media(prefers-reduced-motion:reduce){.token{animation:none}}
+#packet{--ink:#102f3a;--accent:#ffb477;--line:#4a6670;color:var(--ink);margin-bottom:24px}
+.pk-header{margin-bottom:20px}.pk-header p{margin-bottom:0}main{max-width:1216px}.pk-toolbar{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.pk-toolbar>div{display:grid;gap:3px}.pk-toolbar label,.pk-sources,.pk-exp small{font-size:13px;color:#506267}.pk-toolbar select{font:inherit;font-size:14px;background:white;color:#133b44;border:1px solid #afc1bb;border-radius:6px;padding:6px 22px 6px 9px;max-width:100%}.pk-map{background:#102f3a;color:#eef6f5;border-radius:12px;overflow:hidden}.pk-title{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 6px}.pk-title h2{font:600 21px/1.5 "Inter","PingFang SC",sans-serif;letter-spacing:-.02em}.pk-title span,.pk-bytes span{font:12px/1.5 "IBM Plex Mono",monospace;color:#bcd1d4}.pk-key i{display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:5px}.pk-scroll{overflow-x:auto;padding:8px 16px 10px}.pk-gridrow{display:grid;grid-template-columns:52px repeat(32,minmax(0,1fr));gap:1px;align-items:stretch}#pk-grid{min-width:766px}.pk-offset{display:grid;align-content:center;font:12px/1.5 monospace;color:#c2d5d7}.pk-offset small{color:#9bb2bb;font-size:10px}.pk-byte,.pk-bit{text-align:center;font:10px/16px monospace;color:#bdd1d2}.pk-byte{color:#e2edee;background:#1e4350;font-size:11px}.pk-row{margin-top:2px}.pk-cell{border:0;border-radius:2px;min-width:0;padding:5px 0;background:#264652;color:#c1d3d7;display:grid;align-content:center;justify-items:center;font-family:monospace;min-height:48px;overflow:hidden}.pk-cell b{font-size:12px;line-height:1.1}.pk-cell small{font-size:10px;line-height:1.3;margin-top:3px}.pk-cell.dense b{font-size:10px}.pk-cell.done{background:#2c5d66;color:#eff9f8}.pk-cell.on{background:#ffb477;color:#1b2d32;box-shadow:inset 0 -3px 0 #e17a35}.pk-cell:hover{outline:2px solid white;outline-offset:-2px}.pk-cell:focus-visible{outline-offset:-3px}.pk-payload{background:#3b5058}.pk-bytes{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:9px 20px 13px;border-top:1px solid #35515d}.pk-bytes code{font:600 14px/1.6 monospace;white-space:pre-wrap;word-spacing:2px;color:white}.pk-inspect{background:#fff;border:1px solid #c5d1ca;border-radius:10px;padding:14px 18px;margin:12px 0}.pk-cards{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr);align-items:stretch}.pk-card{background:#edf3f0;padding:9px 12px;border-radius:6px;display:grid;align-content:center;overflow-wrap:anywhere}.pk-card small{font-size:12px;color:#4a696a}.pk-card strong{font:600 15px/1.5 monospace}.pk-arrow{align-self:center;text-align:center;color:#6b8386}.pk-exp h3{font-size:17px;margin:10px 0 0}.pk-exp p,.pk-details p{margin:3px 0 6px}.pk-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#pk-play{color:white;background:#19464e}.pk-controls output{color:#516b6e;font:13px monospace;margin-left:auto}.pk-details,.pk-legacy{margin:15px 0}.pk-details summary,.pk-legacy>summary{font-weight:650;cursor:pointer}.pk-details p{font-size:14px;max-width:86ch}.pk-sources{margin-top:8px}.pk-legacy{border-top:1px solid #cad5d0;padding-top:12px}.pk-fly{position:fixed;z-index:8;background:#ffb477;color:#182d35;padding:3px 7px;border-radius:5px;font:bold 13px monospace;pointer-events:none;box-shadow:0 2px 12px #0d293944}
+@media(max-width:600px){.pk-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pk-toolbar>div{min-width:0}.pk-toolbar select{font-size:12px}.pk-scroll{padding-left:8px}.pk-title{padding:12px 9px 2px}.pk-key{display:none}.pk-bytes{padding:8px}.pk-cards{grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr)}.pk-card{padding:7px}.pk-card strong{font-size:13px}.pk-inspect{padding:10px}.pk-controls button{font-size:14px}.pk-controls output{margin-left:2px}}
+.pk-data{display:flex;gap:3px;margin-top:8px;align-items:stretch}.pk-data>.pk-offset{flex:0 0 50px}.pk-data .pk-cell{flex:1;min-height:36px}.pk-data .pk-cell small{font-size:11px}
+main{max-width:1580px}
+.pk-workbench{display:grid;grid-template-columns:minmax(325px,.52fr) minmax(0,1fr);gap:24px;align-items:start;position:relative}
+.pk-tlpcol,.sdp-overview{min-width:0}
+.sdp-overview{background:#fcfdf9;border:1px solid #a9c0b7;border-radius:12px;overflow:hidden}
+.sdp-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:12px 14px;background:#deece5}
+.sdp-heading h2{font-size:20px}.sdp-heading small{font:12px monospace;color:#3b6159}
+.sdp-group{margin:0 12px;padding:8px 0;border-top:1px solid #d6e2db}
+.sdp-group:first-child{border:0}.sdp-group h3{font-size:13px;margin:0 0 5px;color:#325d53}.sdp-pins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.sdp-pin,.sdp-lane{color:#164639;background:#edf4ed;border:1px solid transparent;border-radius:4px;min-width:0;position:relative}
+.sdp-pin{padding:4px 5px;text-align:left;line-height:1.22;overflow-wrap:anywhere}
+.sdp-pin small,.sdp-pin strong{display:block;font:11px/1.3 monospace}.sdp-pin strong{font-size:12px;font-weight:650}
+.sdp-pin:hover,.sdp-lane:hover{border-color:#4f8473}
+.sdp-local{border-bottom:1px dashed #92aa9f}.sdp-idle{color:#62746e;font-size:12px}
+.sdp-context .sdp-pin{background:#efefea;color:#47534c}.sdp-context .sdp-pins{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sdp-pin.mark,.sdp-lane.mark{color:#17372e;border-color:#c17034;background:#fff1df;box-shadow:inset 0 -2px #e2a374}.sdp-pin.anchor,.sdp-lane.anchor{background:#ffca96;border-color:#ad5b25}
+.sdp-data-row{display:grid;grid-template-columns:38px repeat(8,minmax(0,1fr));gap:2px;align-items:stretch;margin-top:2px}.sdp-beat{align-self:center;font:10px monospace;color:#61756b}
+.sdp-lane{padding:4px 0;font:600 12px monospace;text-align:center}.sdp-lane.void{background:#f0f2ed;color:#85918a}.sdp-lane-index{text-align:center;font:10px monospace;color:#687c72}
+.sdp-str{font:10px/1.5 monospace;color:#526e62}.sdp-pins.after{margin-top:4px}
+.pk-wires{width:100%;height:100%;position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.pk-wire{fill:none;stroke:#cd733e;stroke-width:1.6;opacity:.83;stroke-dasharray:4 3}.pk-wire-dot{fill:#e4752a;stroke:white;stroke-width:1.25}
+.pk-cell.related:not(.on){outline:2px solid #d7a06f;outline-offset:-2px}
+#pk-grid{min-width:690px}.pk-inspect{margin:10px 0}.pk-tlpcol .pk-scroll{padding-left:10px;padding-right:10px}
+.sdp-group .sdp-sub{color:#586e63;font-size:11px}
+@media(min-width:1030px) and (max-width:1200px){.pk-workbench{grid-template-columns:minmax(305px,.43fr) minmax(0,1fr);gap:14px}#pk-grid{min-width:650px}.pk-cell.dense b{font-size:9px}.sdp-group{margin:0 8px}}
+@media(max-width:1029px){.pk-workbench{grid-template-columns:1fr;gap:13px}.sdp-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.sdp-group{padding:7px 0}.sdp-group:nth-child(2){border:0}.pk-wires{z-index:2}}
+@media(max-width:620px){.sdp-groups{display:block}.sdp-group:nth-child(2){border-top:1px solid #d6e2db}.sdp-pins,.sdp-context .sdp-pins{grid-template-columns:repeat(3,minmax(0,1fr))}.sdp-pin{padding:3px 4px}.sdp-group{padding:6px 0}.sdp-heading{padding:8px 11px}}
+.pk-memwr{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:9px 0}.pk-memwr[hidden],#pk-change-tag[hidden]{display:none}.pk-memwr b{font-size:13px;color:#435851}.pk-memwr button{padding:3px 8px;font-size:13px}.pk-cell.contrast-field{outline:2px dashed #ffd18f;outline-offset:-2px}
+</style><main>
+<header class="pk-header"><a href="../">← PCIe 功能导览</a><h1>SDP 如何填入 TLP</h1><p>SDP 侧采用自定义的片内教学接口，字段取值用于演示。点选任一侧字段，或逐项播放，查看它与 TLP 位段的对应关系。</p></header>
+<section id="packet" aria-label="双向逐字段演示">
+<div class="pk-toolbar">
+<div><label for="pk-mode">观察方向</label><select id="pk-mode"><option value="tx">封包　SDP → TLP</option><option value="rx">解包　TLP → SDP</option></select></div>
+<div><label for="pk-kind">包类型</label><select id="pk-kind"><option value="MWr">Memory Write · MWr</option><option value="MRd">Memory Read · MRd</option><option value="CplD">Completion with Data · CplD</option></select></div>
+<div><label for="pk-addr">请求地址</label><select id="pk-addr"><option value="3">32 位 · 0x12345608</option><option value="4">64 位 · 0x00000001_12345608</option></select></div>
+<div><label for="pk-len">请求长度</label><select id="pk-len"><option value="7">7 DW · 28 B</option><option value="1">1 DW · 4 B</option></select></div>
+</div>
+<div class="pk-workbench" id="pk-pair">
+<section class="sdp-overview" aria-label="SDP 并行事务总览"><div class="sdp-heading"><h2>SDP 通道总览</h2><small id="pk-interface"></small></div><div id="pk-signals" class="sdp-groups"></div></section>
+<div class="pk-tlpcol"><div class="pk-map">
+<div class="pk-title"><div><span id="pk-fig"></span><h2 id="pk-name"></h2></div><span class="pk-key"><i></i> 当前字段</span></div>
+<div class="pk-scroll" id="pk-scroll" role="region" aria-label="TLP 位布局，小屏可左右滑动" tabindex="0"><div id="pk-grid"></div></div>
+<div class="pk-bytes"><span id="pk-byte-label"></span><code id="pk-hex"></code></div>
+</div>
+<div class="pk-inspect" aria-live="polite">
+<div class="pk-cards"><div class="pk-card" id="pk-left"><small></small><strong></strong></div><div class="pk-arrow" aria-hidden="true">→</div><div class="pk-card" id="pk-right"><small></small><strong></strong></div></div>
+<div class="pk-exp"><h3 id="pk-field"></h3><p id="pk-why"></p><small id="pk-cite"></small></div></div>
+<div class="pk-memwr" id="pk-memwr"><b>MemWr 对照</b><button id="pk-tag-rule">ReqTag 与线上 Tag</button><button id="pk-vc-rule">ReqVC 与 TC / VC</button><button id="pk-change-tag" hidden>更换片内 ReqTag</button></div>
+<div class="pk-controls"><button id="pk-play">▶ 逐字段播放</button><button id="pk-prev" aria-label="上一个字段">上一个</button><button id="pk-next" aria-label="下一个字段">下一个</button><button id="pk-end">看完整包</button><output id="pk-status"></output></div>
+</div><svg class="pk-wires" id="pk-wires" aria-hidden="true"><defs><marker id="pk-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#bf692f"/></marker></defs></svg></div>
+<details class="pk-details" id="pk-inputs"><summary>教学接口与示例条件</summary><p id="pk-input"></p><p>本页自定义 ReqLen 编码和 ReqVC 队列编号。PCIe 端遵循 Base 5.0 的传统 TLP 格式。</p></details>
+<div class="pk-sources">标准出处　<a id="pk-pdf" href="https://pcisig.com/specification-overview/pci-express-base">PCI-SIG · PCI Express Base Specification</a>　<span id="pk-reference"></span></div>
+</section>
+<details class="pk-legacy"><summary>事务全程动画 · 双向写与读完成</summary>
+<div class="tabs" id="tabs" aria-label="事务场景"></div>
+<section class="board"><div class="top"><strong id="scene"></strong><small id="scope"></small></div>
+<div class="stage"><div class="stations"><span>片内 · SDP</span><span>PCIe Controller</span><span>链路 · TLP</span></div><div class="track" id="track"></div><div class="steps" id="steps" aria-label="跳到步骤"></div></div>
+<article aria-live="polite"><h2 id="heading"></h2><p id="desc"></p><div class="panel"><div class="label" id="view"></div><div id="viz"></div></div><div class="mapping" id="mapping"></div><p class="note" id="note"></p><div class="ref" id="ref"></div></article>
+<nav><button id="prev">上一步</button><button id="play">▶ 播放</button><button id="next">下一步</button><span class="sub" id="count"></span></nav></section>
+<footer>事务演示采用自定义片内接口。各步对应事务事件，时间间隔仅用于播放。</footer></details></main>
+<script>
+const el=id=>document.getElementById(id);
+const box=(items)=>'<div class="words">'+items.map(([k,v])=>'<div class="word"><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>';
+const example=(title,desc,words,rule,src,dst,token)=>[title,desc,'事务内容',()=>box(words),rule,'','PCIe Base 5.0 · Memory Request / Completion',src,dst,token];
+const scenes=[
+['写 · 封包','片内发起写','256-bit 示例接口',[
+example('接收写命令','本例 7 DW 从 lane 2 起跨两拍。',[['ReqLen','6'],['Data','D0…D6']],'6 + 1 = 7 DW',10,50,'Write'),
+example('生成 MWr','将有效数据排到 3DW 头之后。',[['Fmt','010'],['Length','7'],['Payload','D0…D6']],'普通 posted 写无需成功 CplD。',50,90,'MWr')]],
+['写 · 解包','外部发起写','接收路径',[
+example('识别 MWr','控制器检查格式、地址与字节使能。',[['Type','Memory'],['Fmt','010']],'识别到 posted 数据。',90,50,'MWr'),
+example('分派写数据','转换为本地写请求并按地址安放各 DW。',[['队列','posted'],['beat 0','D0…D5'],['beat 1','D6']],'片内地址低位决定起始 lane。',50,10,'Write')]],
+['读 · 封包与回程','片内发起读','单个成功完成',[
+example('发起读','登记片内事务并生成 MRd。',[['Local ID','0x035'],['PCIe Tag','0x1A']],'两个标识通过在途记录关联。',10,50,'Read'),
+example('向设备读','发送无 payload 的读请求。',[['Format','3DW'],['Length','7 DW']],'请求长度表示期望读取的 DW 数。',50,90,'MRd'),
+example('匹配返回','按 Requester ID 与 Tag 找到原始请求。',[['Type','CplD'],['Tag','0x1A']],'归还到片内 ID 0x035。',90,10,'Data')]],
+['读 · 解包与回程','外部发起读','片内服务请求',[
+example('保存身份','控制器保存外部读的 Requester ID 和 Tag。',[['Requester ID','0x0219'],['Tag','0x1A']],'保留响应所需的路由身份。',90,50,'MRd'),
+example('执行本地读','片内返回有效数据及状态。',[['Status','成功'],['Data','D0…D6']],'收集本段有效字节。',10,50,'Data'),
+example('回送 CplD','生成完成包并送回原请求方。',[['Tag','0x1A'],['Byte Count','28 B']],'本例一次返回全部数据。',50,90,'CplD')]]];
+let scene=0,step=0,timer=null;
+function stop(){clearInterval(timer);timer=null;el('play').textContent='▶ 播放'}
+function choices(id,names,selected,fn){const container=el(id);container.replaceChildren();names.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',i===selected);b.onclick=()=>{stop();fn(i);render();container.children[i].focus()};container.append(b)})}
+function render(){const [,name,scope,rows]=scenes[scene],r=rows[step];choices('tabs',scenes.map(x=>x[0]),scene,i=>{scene=i;step=0});choices('steps',rows.map(x=>x[0]),step,i=>step=i);for(const [id,value] of Object.entries({scene:name,scope,heading:r[0],desc:r[1],view:r[2],mapping:r[4],note:r[5],ref:r[6],count:(step+1)+' / '+rows.length}))el(id).textContent=value;el('viz').innerHTML=r[3]();const t=document.createElement('span');t.className='token';t.textContent=r[9];t.style.setProperty('--from',r[7]+'%');t.style.setProperty('--to',r[8]+'%');el('track').replaceChildren(t);el('prev').disabled=step===0;el('next').disabled=step===rows.length-1}
+el('prev').onclick=()=>{stop();step--;render()};el('next').onclick=()=>{stop();step++;render()};el('play').onclick=()=>{if(timer){stop();return}if(step===scenes[scene][3].length-1)step=0;render();el('play').textContent='Ⅱ 暂停';timer=setInterval(()=>{step++;render();if(step===scenes[scene][3].length-1)stop()},3200)};render();
+</script><script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById('pk-'+id);
+const hex=(n,d)=>n.toString(16).toUpperCase().padStart(d,'0');
+const bits=(n,w)=>n.toString(2).padStart(w,'0');
+const standard='PCIe Base 5.0 pp.108–109、129';
+const client='本页片内教学模型；PCIe Base 5.0 图 2-18';
+const cplRef='PCIe Base 5.0 图 2-38，p.154';
+let fields=[],active=0,all=true,timer;
+function makeFields(){
+ const op=$('kind').value,wr=op==='MWr',cp=op==='CplD',wide=!cp&&$('addr').value==='4',n=+$('len').value;
+ const req=wr?'Write':'Read',tag=wr?0:0x1a,fields=[];
+ function add(id,label,short,dw,hi,lo,value,tx,rx,why,ref=standard){fields.push({id,label,short,dw,hi,lo,value,tx,rx,why,ref})}
+ add('fmt','Fmt','Fmt',0,31,29,(op==='MRd'?0:2)+(wide?1:0),cp?'读完成 · 有数据':req+' · '+(wide?64:32)+' 位地址',cp?'识别带数据完成包':'解码头长和数据方向','Fmt 指定 3DW / 4DW 头以及是否携带数据。');
+ add('type','Type','Type',0,28,24,cp?10:0,cp?'读完成':req,cp?'读响应通道':'片内 '+req,'Fmt 与 Type 共同确定 MWr、MRd 或 CplD。');
+ const attrs=[
+ ['t9','Tag[9]','T9',23,23,'扩展标签高位','本例读使用 5-bit Tag；posted 请求的该位保留。'],
+ ['tc','Traffic Class','TC',22,20,'流量类','本例 TC0 在 PCIe 链路固定映射到 VC0。片内队列由本教学模型另行选取。'],
+ ['t8','Tag[8]','T8',19,19,'扩展标签高位','扩展 Tag 的两位分开放在 DW0；posted 请求的该位保留。'],
+ ['ido','ID-Based Ordering','A2',18,18,'排序属性','Attr[2] 单独放置，本例 IDO 关闭。'],
+ ['ln','Lightweight Notification','LN',17,17,'协议选项','本例 LN=0。'],
+ ['th','TLP Processing Hints','TH',16,16,'处理提示','本例 TH=0，普通请求使用首尾字节使能。'],
+ ['td','TLP Digest','TD',15,15,'端到端校验','本例不附加 ECRC。'],
+ ['ep','Poisoned Data','EP',14,14,'毒化状态','本例数据正常，EP=0。'],
+ ['attr','Attr[1:0]','Attr',13,12,'事务属性','高位为 Relaxed Ordering，低位为 No Snoop。本例均为 0。'],
+ ['at','Address Type','AT',11,10,'地址类型','普通请求 AT=00，表示 Untranslated。Completion 的该位置固定为 00。']
+ ];
+ for(const [id,label,short,hi,lo,ctx,why] of attrs)add(id,label,short,0,hi,lo,0,ctx+' = 0',ctx+' = 0',why,cp?cplRef:standard);
+ add('length','Length','Length',0,9,0,n,cp?'本包有效数据 '+n*4+' B':'示例 ReqLen = '+(n-1),cp?'本次返回 '+n+' DW':'示例 ReqLen = '+(n-1),cp?'一次成功返回全部字节。Length 使用 DW 为单位。':'教学接口用 DW 数减一表示长度，TLP 的 Length 编码为 '+n+'。');
+ if(cp){
+  add('cid','Completer ID','Completer ID',1,31,16,0x0500,'完成方 05:00.0','完成方 05:00.0','完成方身份来自响应设备。',cplRef);
+  add('cs','Completion Status','Status',1,15,13,0,'读成功','读成功','SC 的编码为 000b。',cplRef);
+  add('bcm','Byte Count Modified','BCM',1,12,12,0,'PCIe 完成方','标准字节计数','PCIe Completer 发送 0。',cplRef);
+  add('bc','Byte Count','Byte Count',1,11,0,4*n,'原读剩余 '+4*n+' B','含本包尚余 '+4*n+' B','单包成功返回全部有效字节。',cplRef);
+ }
+ add('rid','Requester ID','Requester ID',cp?2:1,31,16,0x0219,'原请求功能 02:03.1','原请求功能 02:03.1','以常规 BDF 编码，(2 << 8) | (3 << 3) | 1 = 0x0219。');
+ add('tag','Tag[7:0]','Tag',cp?2:1,15,8,tag,wr?'TH=0 · 示例填 0':'PCIe 在途上下文 0x1A',wr?'忽略该值':'按线上身份匹配 MRd','普通 MWr 的 Tag 取值未定义；MRd / CplD 用线上 Tag 和 Requester ID 关联。','PCIe Base 5.0 p.122、p.154');
+ if(cp){
+  add('reserved','Reserved','R',2,7,7,0,'保留 · 发送 0','保留','本位没有片内数据来源。',cplRef);
+  add('lower','Lower Address','Lower Address',2,6,0,8,'起始有效字节 …5608','首次返回的字节偏移 8','本例首个有效字节地址低七位为 0x08。',cplRef);
+ }else{
+  add('last','Last DW BE','Last BE',1,7,4,n===1?0:15,'末 DW 字节使能','末 DW 字节使能',n===1?'单 DW 时 Last BE 为 0，First BE 指定有效字节。':'末 DW 四字节有效，Last BE = 1111。');
+  add('first','First DW BE','First BE',1,3,0,15,'首 DW 字节使能','首 DW 字节使能','bit 0 指向首 DW 的最低地址字节。');
+  if(wide)add('addrhi','Address[63:32]','Address[63:32]',2,31,0,1,'地址高 32 位','地址高 32 位','4DW 请求在 DW2 放高地址。');
+  add('addr','Address[31:2]','Address[31:2]',wide?3:2,31,2,0x12345608>>>2,'地址低 32 位 0x12345608','重建对齐地址 …5608','0x12345608 >> 2 = 0x048D1582。');
+  add('ph','Processing Hint','PH',wide?3:2,1,0,0,'关闭处理提示','PH=00','本例 TH 为 0。');
+ }
+ if(op!=='MRd')for(let i=0;i<n;i++){
+  const value=0x10111213+i*0x04040404;
+  add('data'+i,'Payload DW '+i,'D'+i,(wide?4:3)+i,31,0,value,'片内有效数据 D'+i,'归还到片内 D'+i,'以字节地址递增顺序显示。写数据在 256-bit 示例接口上从 lane 2 开始排布。');
+ }
+ return fields;
+}
+function stop(){clearInterval(timer);timer=undefined;$('play').textContent='▶ 逐字段播放'}
+// Each signal lists the packet fields it contributes to, or an explanation of its local role.
+function buildOverview(){
+ const rx=$('mode').value==='rx',kind=$('kind').value,cp=kind==='CplD',wr=kind==='MWr',n=+$('len').value;
+ const four=!cp&&$('addr').value==='4',last=n===1?'0':'F',side=rx?'接收':'发送';
+ const groups=$('signals');groups.replaceChildren();$('interface').textContent=side+' · 256 bit';
+ function group(title,context=false){
+  const section=document.createElement('section');section.className='sdp-group'+(context?' sdp-context':'');
+  const h=document.createElement('h3');h.textContent=title;section.append(h);groups.append(section);return section;
+ }
+ function pins(g){const p=document.createElement('div');p.className='sdp-pins';g.append(p);return p}
+ function note(g,text){const e=document.createElement('span');e.className='sdp-idle';e.textContent=text;g.append(e)}
+ function register(b,key,name,value,ids,local){
+  b.type='button';b.dataset.key=key;b.dataset.fields=ids.join(' ');b.dataset.name=name;b.dataset.value=value;
+  if(local){b.classList.add('sdp-local');b.dataset.local=local}
+  b.title=name+' = '+value+' · '+(local||ids.map(id=>fields.find(f=>f.id===id)?.label).join(' / '));
+  b.onclick=()=>chooseSignal(key);return b;
+ }
+ function pin(p,key,name,value,ids=[],local=''){
+  const b=register(document.createElement('button'),key,name,value,ids,local);b.classList.add('sdp-pin');
+  const s=document.createElement('small'),v=document.createElement('strong');s.textContent=name;v.textContent=value;b.append(s,v);p.append(b);
+ }
+ const req=group('Request · 请求通道');
+ if(cp)note(req,'当前为读响应；原始 MRd 的字段从在途上下文取回。');
+ else{
+  const p=pins(req);
+  pin(p,'cmd','Command',wr?'Write':'Read',['type','fmt']);
+  pin(p,'len','ReqLen',String(n-1),['length']);
+  pin(p,'addr','Address',four?'0x1_12345608':'0x12345608',four?['addr','addrhi','fmt']:['addr','fmt']);
+  pin(p,'reqTag','ReqTag',wr?'0x'+hex(writeLocalTag,3):'0x035',[],'教学模型的本地标识，可独立于线上 Tag 取值。');
+  pin(p,'vc','ReqVC',wr?'1 · posted':'0 · non-posted',[],'教学模型按事务类别选择片内队列。PCIe 端口独立进行 TC/VC 映射。');
+  pin(p,'be','Byte enables','0x'+last+'F',['first','last']);
+ }
+ const data=group('OrigData · 写数据通道');
+ if(wr){
+  const legend=document.createElement('div');legend.className='sdp-data-row';legend.append(fixed('lane','sdp-beat'));
+  for(let l=0;l<8;l++)legend.append(fixed(String(l),'sdp-lane-index'));data.append(legend);
+  for(let beat=0;beat<Math.ceil((n+2)/8);beat++){
+   const row=document.createElement('div');row.className='sdp-data-row';row.append(fixed('beat '+beat,'sdp-beat'));
+   for(let lane=0;lane<8;lane++){
+    const i=beat*8+lane-2;
+    if(i<0||i>=n){row.append(fixed('·','sdp-lane void'));continue}
+    const field=fields.find(f=>f.id==='data'+i);
+    const b=register(document.createElement('button'),'lane'+i,'OrigData · beat '+beat+' / lane '+lane,compact(field),[field.id]);
+    b.className='sdp-lane';b.textContent='D'+i;row.append(b);
+   }data.append(row);
+  }
+  const p=pins(data);p.classList.add('after');pin(p,'strobe','OrigDataStr',n===1?'00000F00':'FFFFFF00 / 0000000F',['first','last']);
+ }else note(data,cp?'当前包的数据在 Read Response 通道。':'MRd 只发送请求，本阶段没有写数据。');
+ const resp=group('Response · 读 / 写响应通道');
+ if(cp){
+  const p=pins(resp);pin(p,'status','Status','成功',['cs']);
+  pin(p,'rtag','Local response ID','0x035',[],'按在途记录查回片内请求。');
+  const ds=document.createElement('div');ds.className='sdp-data-row';ds.append(fixed('数据','sdp-beat'));
+  for(let i=0;i<n;i++){const f=fields.find(x=>x.id==='data'+i),b=register(document.createElement('button'),'rspD'+i,'Data · D'+i,compact(f),[f.id]);b.className='sdp-lane';b.textContent='D'+i;ds.append(b)}resp.append(ds);
+ }else note(resp,wr?'posted 写无需成功 Completion。':'本阶段发送 MRd；切到 CplD 查看回程。');
+ const p=pins(group('控制器上下文与协议编码',true));
+ pin(p,'requester','Requester ID','02:03.1',['rid']);
+ pin(p,'tags','PCIe Tag',wr?'TH=0 · 填 0':'0x1A',['tag','t8','t9']);
+ pin(p,'policy','TC / attributes','TC0 · 普通属性',['tc','ido','ln','th','td','ep','attr','at',...(cp?['bcm','reserved']:['ph'])]);
+ if(cp){
+  pin(p,'format','包类型','CplD',['fmt','type']);
+  pin(p,'remaining','剩余有效数据',String(4*n)+' B',['bc','length']);
+  pin(p,'start','首字节地址','…5608',['lower']);
+  pin(p,'completer','完成方 BDF','05:00.0',['cid']);
+ }
+}
+let signalKey=null,redrawFrame=0,writeLocalTag=0x035;
+function chooseSignal(key){
+ stop();const pin=$('signals').querySelector('[data-key="'+key+'"]');
+ const ids=pin.dataset.fields.split(' ').filter(Boolean),current=fields[active].id;
+ if(ids.length){const target=(signalKey===key&&ids.includes(current))?ids[(ids.indexOf(current)+1)%ids.length]:ids[0];active=fields.findIndex(f=>f.id===target)}
+ signalKey=key;draw(true);$('signals').querySelector('[data-key="'+key+'"]').focus({preventScroll:true});
+}
+function clearSelection(){signalKey=null}
+function explainWrite(key,selected){
+ const rx=$('mode').value==='rx',tag=key==='reqTag';
+ const localTag='0x'+hex(writeLocalTag,3);
+ const tlp=tag?'DW1[15:8] · Tag = 0x00':'DW0[22:20] · TC = 000';
+ const sdp=tag?'ReqTag = '+localTag:'ReqVC = 1 · posted';
+ setCard('left',rx?'TLP · 收到的值':'SDP · 片内值',rx?tlp:sdp);
+ setCard('right',rx?'SDP · 本例结果':'TLP · 本例结果',rx?sdp:tlp);
+ $('field').textContent=tag?'ReqTag 与线上 Tag 使用各自的取值规则':'ReqVC、TLP 的 TC 与链路 VC';
+ $('why').textContent=tag?(rx?'接收端识别普通 posted 写后，可单独分配片内 ReqTag。线上 Tag 的取值不影响接收端对普通 TH=0 写请求的处理。':'普通 MWr 无需 Completion。TH=0 时，线上 Tag[7:0] 未定义，本例填 0x00；修改教学接口 ReqTag 后可核对 DW1。'):'接收端按 MWr 的 Fmt/Type 将事务归入 posted 类。本例片内使用 ReqVC=1。TLP 头只编码 TC；端口按 TC→VC 配置选链路通道，本例 TC0 固定使用 PCIe VC0。';
+ $('cite').textContent=tag?'PCIe Base 5.0 p.122 · Posted 的 T9/T8 保留；TH=1 时低 8 位改作 Steering Tag。':'PCIe Base 5.0 图 2-18、§6.3.2 pp.534–535 · Posted / Non-Posted 是流控类别。';
+ $('status').textContent='MemWr 字段对照';
+ const ids=tag?['tag','t8','t9']:['fmt','type','tc'];
+ for(const b of $('grid').querySelectorAll('[data-id]'))b.classList.toggle('contrast-field',ids.includes(b.dataset.id));
+ selected.classList.add('anchor');
+}
+function showMappings(f,animate){
+ const pins=[...$('signals').querySelectorAll('[data-key]')],selected=signalKey&&pins.find(p=>p.dataset.key===signalKey);
+ const local=selected&&!selected.dataset.fields;
+ const matching=local?[]:pins.filter(p=>p.dataset.fields.split(' ').includes(f.id));
+ const anchor=selected||matching[0];
+ for(const p of pins){const on=matching.includes(p)||p===selected;p.classList.toggle('mark',on);p.classList.toggle('anchor',p===anchor);p.setAttribute('aria-pressed',String(on))}
+ const links=selected?selected.dataset.fields.split(' ').filter(Boolean):[f.id];
+ for(const b of $('grid').querySelectorAll('[data-id]')){
+  b.classList.remove('contrast-field');b.classList.toggle('related',links.includes(b.dataset.id)&&b.dataset.id!==f.id);
+  if(local){b.classList.remove('on');b.setAttribute('aria-pressed','false')}
+ }
+ if(local){
+  setCard('left','SDP · '+selected.dataset.name,selected.dataset.value);setCard('right','TLP 位位置','无独立位段');
+  $('field').textContent=selected.dataset.name;$('why').textContent=selected.dataset.local;$('cite').textContent=client;
+  $('status').textContent='片内字段';
+ }
+ const wr=$('kind').value==='MWr';
+ const comparison=wr&&local&&['reqTag','vc'].includes(signalKey);
+ document.querySelector('.pk-arrow').textContent=comparison?'∥':'→';
+ $('memwr').hidden=!wr;
+ $('change-tag').hidden=!(wr&&signalKey==='reqTag');
+ if(wr&&local&&['reqTag','vc'].includes(signalKey))explainWrite(signalKey,selected);
+ drawWires(animate);
+}
+const svgNS='http://www.w3.org/2000/svg';
+function drawWires(animate=false){
+ const overlay=$('wires');overlay.querySelectorAll('.sdp-connection').forEach(el=>el.remove());
+ const b=$('grid').querySelector('.pk-cell.on');if(!b)return;
+ const box=$('pair').getBoundingClientRect(),target=b.getBoundingClientRect(),view=$('scroll').getBoundingClientRect();
+ if(target.right<=view.left||target.left>=view.right)return;
+ const left=Math.max(target.left,view.left)-box.left,right=Math.min(target.right,view.right)-box.left;
+ const horizontal=$('signals').getBoundingClientRect().right<=view.left+1;
+ const rx=$('mode').value==='rx',pins=$('signals').querySelectorAll('.mark');
+ for(const pin of pins){
+  const rect=pin.getBoundingClientRect(),x1=(horizontal?rect.right:rect.left+rect.width/2)-box.left,y1=(horizontal?rect.top+rect.height/2:rect.bottom)-box.top;
+  const x2=horizontal?left:(left+right)/2,y2=(horizontal?target.top+target.height/2:target.top)-box.top;
+  const c1=horizontal?[x1+35,y1]:[x1,y1+25],c2=horizontal?[x2-35,y2]:[x2,y2-25];
+  const start=[x1,y1],end=[x2,y2],a=rx?end:start,z=rx?start:end;
+  const d='M '+a+' C '+(rx?c2:c1)+' '+(rx?c1:c2)+' '+z;
+  const path=document.createElementNS(svgNS,'path');path.setAttribute('d',d);path.setAttribute('class','pk-wire sdp-connection');path.setAttribute('marker-end','url(#pk-arr)');overlay.append(path);
+  if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const dot=document.createElementNS(svgNS,'circle');dot.setAttribute('class','pk-wire-dot sdp-connection');dot.setAttribute('r','4');dot.setAttribute('cx',a[0]);dot.setAttribute('cy',a[1]);
+   const move=document.createElementNS(svgNS,'animateMotion');move.setAttribute('path',d);move.setAttribute('dur','.78s');move.setAttribute('begin','indefinite');move.setAttribute('fill','freeze');
+   dot.setAttribute('cx','0');dot.setAttribute('cy','0');dot.append(move);overlay.append(dot);move.addEventListener('endEvent',()=>dot.remove(),{once:true});move.beginElement();
+  }
+ }
+}
+function scheduleWires(){cancelAnimationFrame(redrawFrame);redrawFrame=requestAnimationFrame(()=>drawWires())}
+function compact(f){const width=f.hi-f.lo+1;return width<=5?bits(f.value,width):'0x'+hex(f.value,Math.ceil(width/4))}
+function setCard(id,label,value){const e=$(id);e.firstElementChild.textContent=label;e.lastElementChild.textContent=value}
+function fixed(text,cls,span=1){const d=document.createElement('div');d.className=cls;d.textContent=text;d.style.gridColumn='span '+span;return d}
+function makeRow(label,sub,extra=''){const r=document.createElement('div');r.className='pk-gridrow '+extra;const h=fixed(label,'pk-offset');if(sub){const s=document.createElement('small');s.textContent=sub;h.append(s)}r.append(h);return r}
+function fieldButton(f){
+ const ix=fields.indexOf(f),b=document.createElement('button'),w=f.hi-f.lo+1,rx=$('mode').value==='rx';
+ const filled=all||ix<=active,known=filled||rx;b.className='pk-cell'+(w===1?' dense':'')+(filled?' done':'')+(ix===active?' on':'');
+ b.dataset.id=f.id;b.setAttribute('aria-pressed',String(ix===active));b.title=f.label+' · DW'+f.dw+'['+f.hi+':'+f.lo+']';
+ const name=document.createElement('b'),val=document.createElement('small');name.textContent=f.short;val.textContent=known?compact(f):'·';b.append(name,val);
+ b.onclick=()=>{stop();clearSelection();active=ix;draw(true,true)};return b;
+}
+function rowHex(group,rx){
+ let bitString='';
+ for(const f of group)bitString+=(rx||all||fields.indexOf(f)<=active)?bits(f.value,f.hi-f.lo+1):'?'.repeat(f.hi-f.lo+1);
+ return bitString.match(/.{4}/g).map(v=>v.includes('?')?'·':hex(parseInt(v,2),1)).join('').match(/../g).join(' ');
+}
+function draw(motion=false,focus=false){
+ const kind=$('kind').value,rx=$('mode').value==='rx',cp=kind==='CplD',four=!cp&&$('addr').value==='4',n=+$('len').value,H=four?4:3;
+ $('addr').disabled=cp;
+ const fig=cp?'2-38':four?'2-17':'2-18',page=cp?154:129;
+ $('fig').textContent='PCI EXPRESS BASE 5.0　/　FIG. '+fig;
+ $('name').textContent=kind+'　·　'+H+' DW Header'+(kind==='MRd'?'':'　+　'+n+' DW Payload');
+ $('reference').textContent='Base 5.0 · 图 '+fig+'，p.'+page;
+ const grid=$('grid');grid.replaceChildren();const bytes=makeRow('Byte',''),bitRow=makeRow('Bit','');for(let i=0;i<4;i++){bytes.append(fixed('+'+i,'pk-byte',8));for(let j=7;j>=0;j--)bitRow.append(fixed(String(j),'pk-bit'))}grid.append(bytes,bitRow);
+ const chunks=[];
+ for(let i=0;i<H;i++){
+  const group=fields.filter(f=>f.dw===i),row=makeRow('DW'+i,'Byte '+4*i,'pk-row');
+  for(const f of group){const b=fieldButton(f);b.style.gridColumn='span '+(f.hi-f.lo+1);row.append(b)}
+  chunks.push(rowHex(group,rx));grid.append(row);
+ }
+ const data=fields.filter(f=>f.id.startsWith('data'));
+ if(data.length){const panel=document.createElement('div');panel.className='pk-data';panel.append(fixed('Payload','pk-offset'));for(const f of data){const b=fieldButton(f);b.title+=' · 从低字节地址到高字节地址';panel.append(b)}grid.append(panel)}
+ $('byte-label').textContent=rx?'收到的 Header · 按 Byte 0 起':'已填入的 Header · 每组一个 DW';
+ $('hex').textContent=chunks.join('   │   ');
+ const f=fields[active],width=f.hi-f.lo+1,loc='DW'+f.dw+'['+(f.hi===f.lo?f.hi:f.hi+':'+f.lo)+']';
+ const binary=bits(f.value,width),enc=width>10?'0x'+hex(f.value,Math.ceil(width/4)):'0b'+binary;
+ const place=f.label+' · '+loc+' = '+enc;
+ setCard('left',rx?'TLP · 字段与位位置':'SDP / 发送上下文',rx?place:f.tx);
+ setCard('right',rx?'SDP / 接收处理':'TLP · 字段与位位置',rx?f.rx:place);
+ $('field').textContent=f.label+'　·　'+width+' bit';$('why').textContent=rx&&f.receiveNote?f.receiveNote:f.why;$('cite').textContent=f.ref;
+ $('input').textContent=(cp?'本例对应成功完成的 MRd，Completer 05:00.0，原请求方 02:03.1，Tag 0x1A。':'本例按 256-bit SDP 接口生成普通 Memory Request，发起功能 02:03.1，地址 '+(four?'0x00000001_12345608':'0x12345608')+'。')+'长度 '+n+' DW，所有字节有效，TC、RO、No Snoop、TH、TD、EP 均为 0。数据用连续示例字节填充。每个 DW 的 +0…+3 按规范图从左向右显示，各字节内为 bit 7…0。小数位宽字段显示二进制，0x 前缀表示十六进制。';
+ $('status').textContent=(all?'完整包　·　':'')+(active+1)+' / '+fields.length;
+ $('prev').disabled=active===0;$('next').disabled=active===fields.length-1;
+ buildOverview();
+ const b=grid.querySelector('[data-id="'+f.id+'"]');if(focus)b.focus({preventScroll:true});
+ if(motion){const sc=$('scroll'),sr=sc.getBoundingClientRect(),br=b.getBoundingClientRect();if(br.right>sr.right-5||br.left<sr.left+5)sc.scrollLeft+=br.left+br.width/2-(sr.left+sr.width/2)}
+ showMappings(f,motion);
+}
+function reload(id){stop();clearSelection();all=true;fields=makeFields();active=Math.max(0,fields.findIndex(f=>f.id===id));draw(true)}
+for(const id of ['mode','kind','addr','len'])$(id).onchange=()=>reload(id==='len'?'length':id==='addr'?'fmt':id==='mode'?fields[active].id:'fmt');
+$('prev').onclick=()=>{stop();clearSelection();active=Math.max(0,active-1);draw(true)};
+$('next').onclick=()=>{stop();clearSelection();active=Math.min(fields.length-1,active+1);draw(true)};
+$('end').onclick=()=>{stop();clearSelection();all=true;draw()};
+$('play').onclick=()=>{if(timer){stop();return}clearSelection();if(all||active===fields.length-1)active=0;all=false;draw(true);$('play').textContent='Ⅱ 暂停';timer=setInterval(()=>{active++;draw(true);if(active===fields.length-1)stop()},1750)};
+$('tag-rule').onclick=()=>chooseSignal('reqTag');
+$('vc-rule').onclick=()=>chooseSignal('vc');
+$('change-tag').onclick=()=>{writeLocalTag=writeLocalTag===0x035?0x036:0x035;draw()};
+fields=makeFields();active=fields.findIndex(f=>f.id==='length');draw();
+new ResizeObserver(scheduleWires).observe($('pair'));
+$('scroll').addEventListener('scroll',scheduleWires,{passive:true});
+})();
+</script>
+</html>
