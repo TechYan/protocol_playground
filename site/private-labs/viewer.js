@@ -1,7 +1,7 @@
 'use strict';
 (async function openLab() {
   const demo = new URLSearchParams(location.search).get('demo');
-  const blobs = { pcie: './pcie.bin', axi: './axi.bin' };
+  const blobs = { pcie: './pcie.bin', axi: './axi.bin', gpu: './gpu.bin', routing: './routing.bin' };
   const status = document.getElementById('status');
   const fragment = new URLSearchParams(location.hash.slice(1));
   const keyText = fragment.get('key') || history.state?.key;
